@@ -20,15 +20,18 @@
   var SKIP = (me && me.getAttribute('data-skip')) || '';
   var COLORS = ((me && me.getAttribute('data-colors')) || '').split(',').map(function (c) { return c.trim(); }).filter(Boolean);
   var KEY = 'ih-annot:' + location.pathname;
+  // ?review=…: the teacher looking at a student's highlights; this browser's own are neither read nor changed.
+  var REVIEW = /[?&]review=/.test(location.search);
   var NOT_TEXT = 'script,style,select,option,input,textarea,button,.ih-tip,.ih-note,.ih-ni' + (SKIP ? ',' + SKIP : '');
 
   // state.scopes[scope][id] = { a, b, note, color, text }  (a, b: character offsets in the area's text)
   var state = { n: 0, scopes: {} };
   try {
-    var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+    var saved = REVIEW ? null : JSON.parse(localStorage.getItem(KEY) || 'null');
     if (saved && saved.scopes) state = saved;
   } catch (e) {}
   function save() {
+    if (REVIEW) return;
     try {
       localStorage.setItem(KEY, JSON.stringify(state));
     } catch (e) {}
@@ -326,6 +329,21 @@
   else init();
 
   window.IHAnnotate = {
+    // Draws highlights saved elsewhere: [{ root, scope, a, b, note, color, text }] (used by the teacher's
+    // review). With its scope, a highlight of an exercise not on the screen comes back when that one is shown.
+    show: function (items) {
+      var roots = document.querySelectorAll(ROOTS);
+      items.forEach(function (h) {
+        var scope = h.scope || (roots[h.root] && scopeOf(roots[h.root]));
+        if (!scope || !(h.b > h.a)) return;
+        (state.scopes[scope] = state.scopes[scope] || {})['h' + ++state.n] = { a: h.a, b: h.b, note: h.note || '', color: h.color || '', text: h.text || '' };
+      });
+      roots.forEach(apply);
+    },
+    // Which highlights belong to what an area shows now.
+    scope: function (el) {
+      return el.getAttribute('data-ih-root') === null ? '' : scopeOf(el);
+    },
     list: function () {
       var out = [];
       Object.keys(state.scopes).forEach(function (s) {
