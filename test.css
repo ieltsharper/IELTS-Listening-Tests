@@ -568,3 +568,13 @@
     color: #fb923c;
   }
 }
+
+/* Map or diagram on the left, its answers on the right, so both stay in view. */
+@media (min-width: 900px) {
+  .container:has(.qblock-img) { max-width: 1240px; }
+  .qblock.qblock-img { display: grid; grid-template-columns: minmax(0, 975px) minmax(13rem, 16rem); justify-content: center; column-gap: 14px; align-items: start; }
+  .qblock.qblock-img > .paper,
+  .qblock.qblock-img > .astrip { position: sticky; top: 12px; margin: 0; }
+  .qblock.qblock-img > .astrip { flex-direction: column; flex-wrap: nowrap; max-height: calc(100vh - 24px); overflow: auto; }
+  .qblock.qblock-img > .astrip .astrip-label { flex-basis: auto; }
+}
