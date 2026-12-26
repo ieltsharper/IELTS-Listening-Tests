@@ -1735,9 +1735,9 @@
    "mode": "text",
    "inst": [
     "Complete the timetable below.",
-    "Choose your answers from the box and unite the letters A-H next to questions 27-30."
+    "Choose your answers from the box and write the letters A-H next to questions 27-30."
    ],
-   "html": "<ul class='opts'><li><b>A</b> Compare photographs at newspaper offices.</li><li><b>B</b> Interview a local historian.</li><li><b>C</b> Listen to tapes in the die City Library.</li><li><b>D</b> Study records of shop ownership.</li><li><b>E</b> Take photographs of the castle area.</li><li><b>F</b> Talk to the archivist at the City Library.</li><li><b>G</b> Tour city centre using copies of old maps.</li><li><b>H</b> Visit an exhibition at the University Library.</li></ul><p>MON - WED: FIELD TRIP TO CAMBRIDGE</p><p>Mon 22nd am Arrive at hotel</p><p>pm <span class=\"gap\">27</span></p><p>Tue 23rd am <span class=\"gap\">28</span></p><p>pm Free time</p><p>Wed 24th am <span class=\"gap\">29</span></p><p>pm <span class=\"gap\">30</span></p>"
+   "html": "<ul class='opts'><li><b>A</b> Compare photographs at newspaper offices.</li><li><b>B</b> Interview a local historian.</li><li><b>C</b> Listen to tapes in the City Library.</li><li><b>D</b> Study records of shop ownership.</li><li><b>E</b> Take photographs of the castle area.</li><li><b>F</b> Talk to the archivist at the City Library.</li><li><b>G</b> Tour city centre using copies of old maps.</li><li><b>H</b> Visit an exhibition at the University Library.</li></ul><p>MON - WED: FIELD TRIP TO CAMBRIDGE</p><p>Mon 22nd am Arrive at hotel</p><p>pm <span class=\"gap\">27</span></p><p>Tue 23rd am <span class=\"gap\">28</span></p><p>pm Free time</p><p>Wed 24th am <span class=\"gap\">29</span></p><p>pm <span class=\"gap\">30</span></p>"
   },
   {
    "type": "section",
