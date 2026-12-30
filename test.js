@@ -5,7 +5,9 @@
 (function () {
   const data = JSON.parse(document.getElementById('test').textContent);
   // data.id ("rat7-3") marks a test of another set (Recent Actual Test 7); those have no tapescript
-  const storeKey = 'ih-listening-test:' + (data.id || String(data.n).padStart(2, '0'));
+  // data.section marks a page with one section on its own: marked out of 10, with no band
+  const total = data.key.length;
+  const storeKey = 'ih-listening-test:' + (data.id || String(data.n).padStart(2, '0')) + (data.section ? '-s' + data.section : '');
   const $ = (id) => document.getElementById(id);
   // ?review=…: the teacher looking at a student's work; nothing here is kept or sent
   const REVIEW = (/[?&]review=([a-z0-9]{1,64})/.exec(location.search) || [])[1] || '';
@@ -314,6 +316,7 @@
       return;
     }
     const payload = data.set ? { test: data.n, set: data.set, correct: score } : { test: data.n, correct: score };
+    if (data.section) payload.section = data.section;
     if (!tok) payload.name = name;
     sending = true;
     say(tok ? 'Saving to your portal…' : 'Saving your result for your teacher…');
@@ -327,7 +330,7 @@
       .then((r) => r.json())
       .then((env) => {
         if (!tok) {
-          if (env.ok) say('✓ Result saved for your teacher under the name <strong>' + esc(env.data.name) + '</strong> (' + score + ' / 40).');
+          if (env.ok) say('✓ Result saved for your teacher under the name <strong>' + esc(env.data.name) + '</strong> (' + score + ' / ' + total + ').');
           else if (env.error.code === 'invalid' && /name/i.test(env.error.message)) {
             try {
               localStorage.removeItem(NAME_KEY);
@@ -339,7 +342,7 @@
           } else say('Could not save your result: ' + esc(env.error.message));
           return;
         }
-        if (env.ok) say('✓ Saved to your portal <a href="' + PORTAL + '" target="_blank" rel="noopener">Listening progress</a> (' + score + ' / 40, 40 minutes; you can change the minutes there).');
+        if (env.ok) say('✓ Saved to your portal <a href="' + PORTAL + '" target="_blank" rel="noopener">Listening progress</a> (' + score + ' / ' + total + ', ' + (data.section ? 10 : 40) + ' minutes; you can change the minutes there).');
         else if (env.error.code === 'forbidden' && env.error.details && env.error.details.reason === 'day_locked') say('');
         else if (env.error.code === 'unauthorized') say('Your portal sign-in has ended. <a href="' + PORTAL + '" target="_blank" rel="noopener">Sign in again</a>, then check your answers again.');
         else if (env.error.code === 'forbidden') say(''); // a teacher account: nothing to log
@@ -359,6 +362,8 @@
   if (!REVIEW && !portalToken() && !storedName()) askName(false);
 
   // again: the same go marked again (the key shown, or an answer accepted by the student)
+  const scoreLine = (score, band) =>
+    '<strong>' + score + ' / ' + total + '</strong>' + (data.section ? '' : ' · Estimated band: <strong>' + band + '</strong>');
   const render = (again) => {
     const ok = mark();
     const perSection = [0, 0, 0, 0];
@@ -396,12 +401,12 @@
       const el = $('sec-' + i);
       if (el) el.textContent = n + ' / 10';
     });
-    const band = bandFor(score);
+    const band = data.section ? '' : bandFor(score);
     const box = $('result');
     box.hidden = false;
     box.innerHTML =
-      'Score: <strong>' + score + ' / 40</strong> · Estimated band: <strong>' + band + '</strong><br>' +
-      'Section 1: ' + perSection[0] + ' · Section 2: ' + perSection[1] + ' · Section 3: ' + perSection[2] + ' · Section 4: ' + perSection[3];
+      'Score: ' + scoreLine(score, band) +
+      (data.section ? '' : '<br>' + perSection.map((n, i) => 'Section ' + (i + 1) + ': ' + n).join(' · '));
     openTapescript();
     lastResult = { score, band };
     persist();
@@ -418,7 +423,7 @@
     render(true);
   });
   $('btn-reset').addEventListener('click', () => {
-    if (!confirm('Clear all your answers for this test?')) return;
+    if (!confirm('Clear all your answers for this ' + (data.section ? 'section' : 'test') + '?')) return;
     emit('ih:reset');
     for (const k of data.key) {
       field(k.n).set('');
@@ -484,8 +489,7 @@
     const box = $('result');
     box.hidden = false;
     box.innerHTML =
-      'Last result: <strong>' + lastResult.score + ' / 40</strong> · Estimated band: <strong>' + lastResult.band +
-      '</strong> · press <strong>Check answers</strong> to see the marks again.';
+      'Last result: ' + scoreLine(lastResult.score, lastResult.band) + ' · press <strong>Check answers</strong> to see the marks again.';
   }
 
   // ---- How the test was done, for the teacher (time on each question type, answers changed, highlights):

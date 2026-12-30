@@ -1,4 +1,5 @@
 # Builds index.html and test-01.html ... test-26.html from data/tests.json (made by parse_sources.py).
+# Also one page per section of every test (test-01-s2.html), for practising that section on its own.
 # Run: python -X utf8 -I _generator/build.py   (paths are relative to this file)
 import html
 import json
@@ -52,8 +53,9 @@ HEAD = """<!DOCTYPE html>
 def question_book(t, rat7=False):
     """The question book as text, one part per section with that section's recording on top and the answer
     controls inside the questions; blocks that cannot be text (maps, diagrams, tables) are pictures with an
-    answer row under them."""
+    answer row under them. Returns the four sections' HTML."""
     n = t["n"]
+    parts = []
     out = []
     what = "Recent Actual Test 7, Listening Test" if rat7 else "Listening Test"
     blocks = (RAT7_QUESTIONS if rat7 else QUESTIONS)[str(n)]
@@ -67,6 +69,8 @@ def question_book(t, rat7=False):
             s = b["n"]
             if s > 1:
                 out.append("</section>")
+                parts.append("\n".join(out))
+                out = []
             out.append(
                 f'<section class="qsec" aria-labelledby="sec-h-{s}">'
                 f'<div class="qsec-head"><h3 class="qsection" id="sec-h-{s}">Section {s}'
@@ -96,7 +100,36 @@ def question_book(t, rat7=False):
         inst = "".join(f'<p class="qinst">{e(x)}</p>' for x in sentences)
         out.append(f'<div class="qblock"><h4>{rng}</h4>{inst}<div class="qbody">{body}</div>{strip}</div>')
     out.append("</section>")
-    return "\n".join(out)
+    parts.append("\n".join(out))
+    return parts
+
+
+def tape_parts(paragraphs):
+    """The tapescript cut into the four sections: at the "Section 2" / "Part 2" heading (also when it sits in
+    the middle of a paragraph), else after the "end of section 1" line."""
+    words = ["one", "two", "three", "four"]
+    num = lambda k: rf"(?:{k}|{words[k - 1]})\b"
+    paras = list(paragraphs)
+    starts = [0]
+    for k in (2, 3, 4):
+        rest = range(starts[-1] + 1, len(paras))
+        at = next((i for i in rest if re.match(rf"(?i)^(?:part|section) *{num(k)}", paras[i])), None)
+        if at is None:
+            for i in range(starts[-1], len(paras)):
+                m = re.search(rf"(?i)\b(?:part|section) *{num(k)}[\s.:]*you will hear", paras[i])
+                if m and m.start() > 0:
+                    paras[i : i + 1] = [paras[i][: m.start()].rstrip(), paras[i][m.start() :]]
+                    at = i + 1
+                    break
+        if at is None:  # the heading closes the paragraph before the section
+            tail = rf"[.?!] +(?:Section|Part) *{k}\s*$"
+            at = next((i + 1 for i in rest if re.search(tail, paras[i])), None)
+        if at is None:
+            end = next((i for i in rest if re.search(rf"(?i)\bend of (?:part|section) *{num(k - 1)}", paras[i])), None)
+            at = None if end is None else end + 1
+        assert at is not None, f"no start of section {k} in the tapescript"
+        starts.append(at)
+    return [paras[a:b] for a, b in zip(starts, starts[1:] + [len(paras)])]
 
 
 TAPE_SECTION = """  <section class="card tapescript" id="tape-card" aria-labelledby="t-title" hidden>
@@ -152,7 +185,82 @@ def page(t, rat7=False):
   <section class="card" aria-labelledby="q-title">
     <h2 class="section-title" id="q-title">Listening and questions</h2>
     <div class="qbook" id="qbook">
-{question_book(t, rat7)}
+{chr(10).join(question_book(t, rat7))}
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="sheet-title">
+    <h2 class="section-title" id="sheet-title">Check your answers</h2>
+    <div class="controls">
+      <button type="button" class="btn-check" id="btn-check">Check answers</button>
+      <button type="button" id="btn-answers">Show answers</button>
+      <button type="button" class="btn-reset" id="btn-reset">Clear all</button>
+    </div>
+    <div class="result" id="result" aria-live="polite" hidden></div>
+    <p class="plain portal-note" id="portal-note" aria-live="polite" hidden></p>
+    <p class="plain hint">Marking ignores capital letters and accepts plurals and the usual alternative answers. If your answer is right but not accepted, press <em>My answer is also right</em> under it.</p>
+  </section>
+
+{"" if rat7 else TAPE_SECTION}</main>
+
+<script id="test" type="application/json">{blob}</script>
+<script src="test.js"></script>
+<script src="ih-annotate.js" data-roots=".qblock, #tape-body" data-skip=".fb, .fbs, .gn, .sec-score"></script>
+</body>
+</html>
+"""
+    )
+
+
+def section_name(t, s, rat7=False):
+    return f"rat7-test-{t['n']}-s{s}.html" if rat7 else f"test-{t['n']:02d}-s{s}.html"
+
+
+def section_page(t, s, book, tape, rat7=False):
+    """One section of a test on its own page (its own address, so the portal counts it apart from the full
+    test): that section's recording and 10 questions, marked out of 10 with no band."""
+    n = t["n"]
+    first, last = s * 10 - 9, s * 10
+    data = {"n": n, "section": s, "key": [k for k in t["key"] if first <= k["n"] <= last]}
+    assert len(data["key"]) == 10, f"test {n} section {s}"
+    if rat7:
+        data.update({"id": t["id"], "set": "rat7"})
+    else:
+        data["tapescript"] = tape
+    blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    what = f"Recent Actual Test 7 · Listening Test {n}" if rat7 else f"Listening Test {n}"
+    full = f"rat7-test-{n}.html" if rat7 else f"test-{n:02d}.html"
+    links = [
+        f'<a class="topbar-link" href="{RAT7_INDEX}">Recent Actual Test 7</a>'
+        if rat7
+        else '<a class="topbar-link" href="./">All tests</a>',
+        f'<a class="topbar-link" href="{full}">Full test {n}</a>',
+    ]
+    if s > 1:
+        links.append(f'<a class="topbar-link" href="{section_name(t, s - 1, rat7)}">&larr; Section {s - 1}</a>')
+    if s < 4:
+        links.append(f'<a class="topbar-link" href="{section_name(t, s + 1, rat7)}">Section {s + 1} &rarr;</a>')
+    then = "" if rat7 else " and read the tapescript to see where each answer came from"
+    return (
+        HEAD.format(title=e(f"{what}, Section {s} – IELTS Harper")).replace(
+            "</head>", '  <link rel="stylesheet" href="ih-annotate.css">' + chr(10) + "</head>", 1
+        )
+        + TOPBAR.format(extra="".join(x + "\n    " for x in links))
+        + f"""
+<main class="container">
+  <header>
+    <h1>{e(what)}, Section {s}</h1>
+    <p class="meta">1 section &middot; Questions {first}–{last}</p>
+    <div class="instructions">
+      In the exam you hear a section <strong>once</strong>, so try a first listen without pausing. Answer in the
+      questions themselves, then press <strong>Check answers</strong> to see your score out of 10{then}.
+    </div>
+  </header>
+
+  <section class="card" aria-labelledby="q-title">
+    <h2 class="section-title" id="q-title">Listening and questions</h2>
+    <div class="qbook" id="qbook">
+{book}
     </div>
   </section>
 
@@ -267,9 +375,18 @@ def main():
         (ROOT / f"test-{t['n']:02d}.html").write_text(page(t), encoding="utf-8", newline="\n")
     for t in RAT7:
         (ROOT / f"rat7-test-{t['n']}.html").write_text(page(t, rat7=True), encoding="utf-8", newline="\n")
+    sections = 0
+    for tests, rat7 in ((TESTS, False), (RAT7, True)):
+        for t in tests:
+            books = question_book(t, rat7)
+            tapes = [None] * 4 if rat7 else tape_parts(t["tapescript"])
+            for s in range(1, 5):
+                html_text = section_page(t, s, books[s - 1], tapes[s - 1], rat7)
+                (ROOT / section_name(t, s, rat7)).write_text(html_text, encoding="utf-8", newline="\n")
+                sections += 1
     (ROOT / RAT7_INDEX).write_text(rat7_index(), encoding="utf-8", newline="\n")
     (ROOT / "index.html").write_text(index(), encoding="utf-8", newline="\n")
-    print(f"Built index.html, {len(TESTS)} test pages, {len(RAT7)} Recent Actual Test 7 pages and {RAT7_INDEX}.")
+    print(f"Built index.html, {len(TESTS)} test pages, {len(RAT7)} Recent Actual Test 7 pages, {sections} section pages and {RAT7_INDEX}.")
 
 
 main()
