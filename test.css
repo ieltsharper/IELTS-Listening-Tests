@@ -459,6 +459,12 @@
   font-size: 0.95rem;
 }
 
+/* a table typed from the paper: fits a phone, no sideways scroll */
+.qtable.fit { min-width: 0; }
+.qtable.fit th, .qtable.fit td { border-color: #a8a29e; }
+.qtable .qtitle { margin: 0; text-align: center; }
+.qtable td p { margin: 4px 0; }
+
 .qtable th,
 .qtable td {
   padding: 8px 10px;
